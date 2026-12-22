@@ -15,6 +15,7 @@ class Packet:
 
     def __init__(self):
         self.index = 0  # 该数据包的在数据集中的索引
+        self.message_id = None
         self.bytelen = 0  # 该数据包的字节长度
         self.content = []
         self.headerlen = 0
@@ -45,10 +46,11 @@ def PacketsExpress(packets_list: dict) -> list:
     packetclass_list = []
     count = 0
     for key, value in packets_list.items():
-        for msg in value:
+        for message_id,msg in value:
             unit = msg
             packet = Packet()
             packet.index = count
+            packet.message_id = message_id
             packet.bytelen = key
             packet.content = unit
             packetclass_list.append(packet)
@@ -130,7 +132,7 @@ def RecombPacketsExpress(packets_list: dict) -> list:
     return packetclass_list
 
 
-def byte_data(hex_data):
+def byte_data(hex_data,*,with_ids= False):
     data_list = []
     for item in hex_data:
         if isinstance(item, list):  # 处理嵌套列表
@@ -143,21 +145,25 @@ def byte_data(hex_data):
             raise TypeError(f"Unsupported data type: {type(item)}")
 
     byte_data = defaultdict(list)
-    # print(f"data_list:{data_list}")
-    for line in data_list:
+
+    for message_id, line in enumerate(data_list):
         msg_len = PacketLen([line])
         if msg_len > 1460:
             print(f"msg_len:{msg_len}")
             byte_line = [line[i:i + 2] for i in range(0, 1460 * 2 - 1, 2)]
         else:
             byte_line = [line[i:i + 2] for i in range(0, len(line) - 1, 2)]
-        byte_data[msg_len].append(byte_line)
+
+        if with_ids:
+            byte_data[msg_len].append((message_id, byte_line))
+        else:
+            byte_data[msg_len].append(byte_line)
 
     return dict(byte_data)
 
 
 def cluster(data):
-    byte_msg = byte_data(data)
+    byte_msg = byte_data(data,with_ids=True)
     msg = PacketsExpress(byte_msg)
 
     max_length = max([len(sublist.content) for sublist in msg])
@@ -214,7 +220,7 @@ def kmeans(data):
 
 def x_kmeans(data):
     real_results = []
-    byte_msg = byte_data(data)
+    byte_msg = byte_data(data,with_ids=True)
     msg = PacketsExpress(byte_msg)
     max_length = max([len(sublist.content) for sublist in msg])
     print(f"max_length:{max_length}")
@@ -303,9 +309,10 @@ def len_sort_k(data, lmin):
     return sort_list
 
 
-def len_cluster(cluster_data_k, lmin):
+def len_cluster(cluster_data_k):
     sorted_cluster = []
     for cluster_data in cluster_data_k:
+        lmin = 16
         sorted_list = len_sort_k(cluster_data, lmin)
         sorted_cluster.append(sorted_list)
 

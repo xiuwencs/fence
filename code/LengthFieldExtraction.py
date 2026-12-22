@@ -349,7 +349,7 @@ def unfixed_len_BE(entropy,target_offset,column_data):
             h = entropy[i][1]
             h1 = tuple_entropy[1]
             if h1 != 0.0:
-                if (h - h1) >= 1.5:
+                if (h - h1) >= 1.0:
                     print(f"(h - h1) >= 1.0----len_idx:{len_idx}")
                     len_idx = i + 1
                     break
@@ -384,7 +384,7 @@ def unfixed_len_LE(entropy,target_offset,column_data):
             h = entropy[i][1]
             h1 = tuple_entropy[1]
             if h1 != 0.0:
-                if(h1 - h) >= 1.5:
+                if(h1 - h) >= 1.0:
                     print(f"(h1 - h) >= 1.0----len_idx:{len_idx}")
                     len_idx = i + 1
                     break
@@ -637,7 +637,9 @@ def unfixed_field_boundy(data,target_offset):
     print(f"min_length:{min_length},messages_length:{messages_length}")
 
     field_length = []
-    for item in msg_data:
+    predictions = {}
+
+    for cluster_idx, item in enumerate(msg_data):
         if len(item) == min_length and not isfirst and min_length < 200:
             FNs += min_length
             isfirst = True
@@ -652,6 +654,25 @@ def unfixed_field_boundy(data,target_offset):
         len_idx,fn,misse_idx = unfixed_len_LE(entropy_results, target_offset,column_data)
         #len_idx,fn,misse_idx = unfixed_len_BE(entropy_results, target_offset, column_data)
         field_length.append(len_idx - target_offset[0])
+        current_offset = target_offset[0]
+        current_length = len_idx - current_offset
+
+        field_length.append(current_length)
+
+        # 获取当前簇中的全部原始消息
+        packets = [
+            packet
+            for group in data[cluster_idx]
+            for packet in group
+        ]
+
+        # 将簇级推断结果映射到消息级
+        if current_length > 0:
+
+            for packet in packets:
+                predictions[packet.message_id] = [
+                    (current_offset, current_length)
+                ]
         FN.append(fn)
         missed_data.append(misse_idx)
     field_offset = target_offset[0]
@@ -677,7 +698,7 @@ def unfixed_field_boundy(data,target_offset):
         TN, FP = evalution_unfixed_msg_BE(field_offset, field_length, missed, processed_data)
 
     print(f"TN:{TN},FP:{FP},FN:{FP+FNs}")
-    return field_offset,field_length
+    return field_offset,field_length,predictions
 
 
 def evalution_msg_BE(field_offset,field_length,missed_data,msg_data):
@@ -761,7 +782,9 @@ def fixed_field_boundy(data,target_offset,overtow):
     min_length = min(messages_length)
     print(f"min_length:{min_length},messages_length:{messages_length}")
     field_length = []
-    for item in msg_data:
+
+    predictions = {}
+    for cluster_idx, item in enumerate(msg_data):
         if len(item) == min_length and not isfirst and min_length < 200:
             FN += min_length
             isfirst = True
@@ -790,8 +813,17 @@ def fixed_field_boundy(data,target_offset,overtow):
                 field_length.append(length)
                 field_offset.append(len_idx)
 
-    print(f"FN:{FN}")
-    return field_offset, field_length
+        predicted_offset = field_offset[-1]
+        predicted_length = field_length[-1]
+
+        for length_group in data[cluster_idx]:
+
+            for packet in length_group:
+                predictions[packet.message_id] = [
+                    (predicted_offset, predicted_length)
+                ]
+
+    return field_offset, field_length, predictions
 
 
 def determine_field(cluster_data, offset, values_k, target_offset):
@@ -808,10 +840,11 @@ def determine_field(cluster_data, offset, values_k, target_offset):
         print(f"This protocol doesn't exist length field!!")
     else:
         if target_offset == [offset]:
+            field_offset, field_length,predictions = unfixed_field_boundy(cluster_data,target_offset)
             print(f"this procotol exist variable-length lebgth field ")
-            field_offset, field_length = unfixed_field_boundy(cluster_data,target_offset)
             print(f"offset of length field:{field_offset},field length :{field_length}")
         else:
+            field_offset, field_length,predictions = fixed_field_boundy(cluster_data,target_offset,isovertow)
             print(f"this procotol exist fixed-length length field ")
-            field_offset, field_length = fixed_field_boundy(cluster_data,target_offset,isovertow)
             print(f"offset of length field:{field_offset},field length :{field_length}")
+    return predictions

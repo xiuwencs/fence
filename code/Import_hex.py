@@ -50,18 +50,18 @@ def import_file(pcapng_file, output_file, protocol_name):
     data = Non_deal(data)
     data_str = []
 
-    if pcapng_file == 'coap_file' or pcapng_file == 'snmp_file':
+    if filename == 'coap_file' or filename == 'snmp_file':
         data = [row[44:] for row in data]
-    elif pcapng_file == 'qq.pcapng' or filename == 'stun_file':
+    elif filename == 'qq.pcapng' or filename == 'stun_file':
         data = [row[42:] for row in data]
-    elif pcapng_file == 'dns_file':
+    elif filename == 'dns_file':
         data = [row[28:] for row in data]
-    elif pcapng_file == 'dnp3_file':
+    elif filename == 'dnp3_file':
         data = [row[66:] for row in data]
-    elif pcapng_file == 'nbns_file':
+    elif filename == 'nbns_file':
         print("1")
         data = [row[58:] for row in data]
-    elif pcapng_file == 'mqtt_file':
+    elif filename == 'mqtt_file':
         data = [row[68:] for row in data]
         print("1")
     else:

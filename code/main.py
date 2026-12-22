@@ -10,19 +10,27 @@ from LengthByteAssociationRecognition import x_kmeans
 import os
 from LengthByteAssociationRecognition import find_candidate_field, find_target_byte
 from LengthFieldExtraction import determine_field
+from Evaluation import (
+    build_fixed_ground_truth,
+    build_variable_ground_truth,
+    evaluate_fields,
+    print_results,
+)
 
 
 if __name__ == '__main__':
 
     parser = argparse.ArgumentParser()
     parser.add_argument('-p', '--protocol', nargs='+',
-                        default=['stun'], dest='protocol_name',
+                        default=['STUN'], dest='protocol_name',
                         help='protocol name')
 
     args = parser.parse_args()
-    protocol_name = args.protocol_name[0]
+    protocol = args.protocol_name[0]
+    protocol_name = protocol.lower()
 
     file = Path("D:\\") / "PyCharmProjects" / "FENCE" / "dataset" / (protocol_name + ".pcapng")
+    print(f"file:{file}")
     # 导入文件
     pcapng_file = os.path.normpath(file)
     trans_file = 'D:/paperdata/txtfile.txt'
@@ -33,8 +41,8 @@ if __name__ == '__main__':
     # 仅包含目标协议的数
 
     cluster_data_k = x_kmeans(import_data)
-    lmin = 16
-    cluster_data_k = len_cluster(cluster_data_k, lmin)
+
+    cluster_data_k = len_cluster(cluster_data_k)
     len_idx = []
     len_k = []
     for i in range(len(cluster_data_k)):
@@ -55,7 +63,31 @@ if __name__ == '__main__':
     cluster_data = x_kmeans(import_data)
     offset = entopy_anlysis(cluster_data,values_k)
 
-    determine_field(cluster_data_k, offset, values_k, target_indices)
+    predictions = determine_field(cluster_data_k, offset, values_k, target_indices)
     end_time = time.time()
-    print(f"runtime：{end_time-start_time}")
+    print(f"运行时间为：{end_time-start_time}")
+
+    if protocol.lower() in ("mqtt", "websocket"):
+
+        ground_truth = build_variable_ground_truth(
+            protocol,
+            import_data
+        )
+
+    else:
+
+        ground_truth = build_fixed_ground_truth(
+            protocol,
+            range(len(import_data))
+        )
+
+    print(f"Ground truth messages: {len(ground_truth)}")
+    print(f"Predicted messages: {len(predictions)}")
+
+    results = evaluate_fields(
+        predictions,
+        ground_truth
+    )
+
+    print_results(protocol, results)
 
